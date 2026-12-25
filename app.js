@@ -1,11 +1,13 @@
-// The GitHub site. It has no server: LinkedIn comes from export files, Instagram comes from the Chrome plugin.
-import { buildReport, monthLabel, monthRange, num } from './report.js?v=d76d87f845';
-import { exportMonths, parseExport, POST_TYPES, readSheets } from './linkedin-export.js?v=d76d87f845';
-import { createWorkbook, fileName } from './excel.js?v=d76d87f845';
-import { el, renderReport } from './render.js?v=d76d87f845';
+// The GitHub site. It has no server: LinkedIn comes from export files, Instagram comes from Meta's official API after Log in with Meta.
+import { buildReport, monthLabel, monthRange, num } from './report.js?v=d2989b3389';
+import { exportMonths, parseExport, POST_TYPES, readSheets } from './linkedin-export.js?v=d2989b3389';
+import { createWorkbook, fileName } from './excel.js?v=d2989b3389';
+import { el, renderReport } from './render.js?v=d2989b3389';
+import { fetchInstagram } from './instagram-api.js?v=d2989b3389';
+import { META_APP_ID } from './config.js?v=d2989b3389';
+import { api, brands, loginUrl, readReturn } from './meta.js?v=d2989b3389';
 
 const $ = (id) => document.getElementById(id);
-const APP = 'monthly-social-report';
 const TYPES = { instagram: ['Reel', 'Static', 'Carousel', 'Video'], linkedin: POST_TYPES };
 const EDIT = { instagram: ['reach', 'likes', 'comments', 'shares', 'saves', 'views'], linkedin: [] };
 const TOTALS = {
@@ -14,7 +16,7 @@ const TOTALS = {
 };
 // What is loaded per platform. Typed numbers live in edits/totals so they survive changing the ranking.
 const open = { instagram: null, linkedin: null };
-let platform = 'instagram', job = 0, plugin = false, previews = 'idle';
+let platform = 'instagram', job = 0, login = null;
 
 const say = (id, text, bad) => { $(id).textContent = text; $(id).className = bad ? 'error' : ''; };
 const script = (src) => new Promise((ok, bad) => { document.head.append(el('script', { src, onload: ok, onerror: () => bad(new Error('Could not load the Excel library. Check your internet.')) })); });
@@ -26,20 +28,16 @@ function current() {
   let base;
   if (platform === 'linkedin') {
     const x = parseExport(o.sheets, month);
-    // The export has no pictures, and often no post type. The plugin gets both from the post's public page.
-    const posts = x.posts.map((p) => { const v = o.previews[p.url]; return v ? { ...p, thumb: v.thumb, format: p.format === 'Not set' && v.type ? v.type : p.format } : p; });
-    base = { posts, totals: x.totals, notes: x.notes, source: 'LinkedIn analytics export', hasPosts: x.hasPosts };
+    base = { posts: x.posts, totals: x.totals, notes: x.notes, source: 'LinkedIn analytics export', hasPosts: x.hasPosts };
   } else {
     if (o.month !== month) throw new Error(`Click "Get report" to read ${monthLabel(month)} from Instagram.`);
-    const notes = ['Followers is the count on the day this report was made.', 'Instagram shows shares for Reels only. Where a number is N/A, engagement does not include it.', o.data.totals ? `Reach, account engagement, follows, saves and shares come from Meta Business Suite${o.data.suite.last.slice(0, 7) === month ? ` (up to ${o.data.suite.last}, Pacific time)` : ''}. Followers gained is new follows, before unfollows.` : 'Reach, saves, views and followers gained were typed in from Insights where shown.'];
-    if (!o.data.complete) notes.push('The page may not have loaded every post from this month. Check the post count.');
-    base = { posts: o.data.posts, totals: { ...o.data.totals, followers: o.data.followers }, notes, source: 'Instagram page, read by the Chrome plugin' };
+    base = o.data;
   }
   const e = monthEdits(o);
   const posts = base.posts.map((p) => ({ ...p, ...e.posts[p.id] }));
   const unset = posts.filter((p) => p.format === 'Not set').length;
-  if (unset) base.notes.unshift(`LinkedIn did not give the type of ${unset} post(s).`);
-  return { original: base, unset, r: buildReport({ platform, month, ...base, posts, totals: { ...base.totals, ...e.totals }, account: { name: o.name || 'Brand', handle: o.name || '' } }, $('rank').value) };
+  const notes = unset ? [`LinkedIn did not give the type of ${unset} post(s).`, ...base.notes] : base.notes;
+  return { original: base, unset, r: buildReport({ platform, month, ...base, notes, posts, totals: { ...base.totals, ...e.totals }, account: { name: o.name || 'Brand', handle: o.name || '' } }, $('rank').value) };
 }
 
 const input = (key, value, label, save) => {
@@ -61,7 +59,7 @@ function draw() {
       el('label', {}, 'Brand name', Object.assign(el('input', { value: o.name, maxLength: 80, onchange: (ev) => { o.name = ev.target.value.trim(); redraw(); } }))),
       ...TOTALS[platform].map(([k, l]) => el('label', {}, l, input(`total:${k}`, k in e.totals ? e.totals[k] : original.totals[k], l, (v) => { e.totals[k] = v; }))));
     $('fill').hidden = false; $('fillTitle').textContent = platform === 'linkedin' ? 'Report name' : 'Fill in from Insights'; $('fillHelp').hidden = platform === 'linkedin'; $('excel').disabled = false;
-    if (platform === 'linkedin') say('liStatus', !original.hasPosts ? 'No post list in this file. Export from Content, not Followers.' : unset ? `LinkedIn did not give the type of ${unset} post(s). Choose it in the All posts table below.${previewNote()}` : 'Report is ready.' + previewNote());
+    if (platform === 'linkedin') say('liStatus', !original.hasPosts ? 'No post list in this file. Export from Content, not Followers.' : unset ? `LinkedIn did not give the type of ${unset} post(s). Choose it in the All posts table below.` : 'Report is ready.');
     renderReport($('report'), r, (p, key) => {
       const save = (k, v) => { e.posts[p.id] = { ...e.posts[p.id], [k]: v }; };
       if (key === 'format') {
@@ -84,106 +82,68 @@ function redraw() {
   });
 }
 
-// ---- Instagram, through the plugin
-const waiting = new Map();
-const post = (m) => window.postMessage({ app: APP, from: 'site', ...m }, location.origin);
-const pluginState = () => { $('setup').open = !plugin; if (!open.instagram) say('igStatus', plugin ? 'Plugin found. Keep Instagram logged in on this Chrome.' : 'The Chrome plugin is not installed yet, or this is not Chrome on a computer.'); };
-window.addEventListener('message', (e) => {
-  if (e.source !== window || e.origin !== location.origin || e.data?.app !== APP || e.data.from !== 'plugin') return;
-  if (e.data.type === 'ready' && !plugin) { plugin = e.data.version || '1.0'; pluginState(); loadPreviews(); }
-  if (e.data.type === 'result') { waiting.get(e.data.id)?.(e.data.result); waiting.delete(e.data.id); }
-});
-const remembered = () => { try { return JSON.parse(localStorage.getItem('handles')) || []; } catch { return []; } };
-const suiteIds = () => { try { return JSON.parse(localStorage.getItem('suite')) || {}; } catch { return {}; } };
-const listHandles = () => $('handles').replaceChildren(...remembered().map((h) => el('option', { value: h })));
+// ---- Instagram, through Meta login. The login stays in this tab only and ends when the tab closes.
+const store = { get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch { /* private window */ } }, drop: (k) => { try { sessionStorage.removeItem(k); } catch { /* private window */ } } };
+function showLogin() { $('metaLogin').hidden = Boolean(login); $('brandRow').hidden = !login; }
+function logOut(message = '', bad = false) { login = null; job++; open.instagram = null; store.drop('login'); $('read').disabled = false; showLogin(); draw(); say('igStatus', message, bad); }
+const problem = (e) => (e.code === 190 ? logOut('Your Meta login has ended. Log in again.', true) : say('igStatus', `Meta said: ${e.message}`, true));
 
-// Popup with the two logins the plugin needs. Resolves true for Continue, false for Cancel or Escape.
-function askLogins() {
-  try { if (localStorage.getItem('skipLogins')) return true; } catch { /* private window */ }
-  const box = $('before');
-  return new Promise((done) => {
-    let go = false;
-    $('beforeGo').onclick = () => { go = true; box.close(); };
-    $('beforeCancel').onclick = () => box.close();
-    box.onclose = () => {
-      if (go && $('skipBefore').checked) { try { localStorage.setItem('skipLogins', '1'); } catch { /* private window */ } }
-      done(go);
-    };
-    box.showModal(); $('beforeGo').focus();
-  });
+async function listBrands() {
+  const mine = ++job; $('read').disabled = true; say('igStatus', 'Getting your brands…');
+  try {
+    const list = await brands(login.token); if (mine !== job) return;
+    $('brand').replaceChildren(...list.map((b) => el('option', { value: b.id, textContent: `${b.name || b.username} (@${b.username})` })));
+    $('read').disabled = !list.length;
+    if (list.length) say('igStatus', `Found ${list.length} brand(s). Choose one and click Get report.`);
+    else say('igStatus', 'No brand found. The Instagram account must be Business or Creator, linked to a Facebook Page, and that Page must be ticked while logging in.', true);
+  } catch (e) { if (mine === job) problem(e); }
 }
-
+$('metaLogin').onclick = () => {
+  if (!META_APP_ID) return say('igStatus', 'Meta login is not set up yet: the app ID is missing.', true);
+  const state = crypto.randomUUID(); store.set('state', state);
+  return location.assign(loginUrl(META_APP_ID, location.origin + location.pathname, state));
+};
+$('logout').onclick = () => logOut();
 $('instagram').addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  const handle = $('handle').value.trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '');
-  const month = $('month').value;
-  if (!plugin) return say('igStatus', 'Install the Chrome plugin first (steps below), then reload this page.', true);
-  if (!/^[A-Za-z0-9._]{1,30}$/.test(handle)) return say('igStatus', 'Type the Instagram username, like brandname.', true);
+  const month = $('month').value, igId = $('brand').value;
+  if (!login || !igId) return undefined;
   if (!month) return say('igStatus', 'Choose a month first.', true);
-  if (!(await askLogins())) return undefined;
-  const mine = ++job; $('read').disabled = true;
-  say('igStatus', 'Reading Instagram, then Meta Business Suite. A tab opens, works by itself and closes, in about a minute. Please do not touch it.');
-  const { start, end } = monthRange(month, Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const id = `${Date.now()}-${mine}`;
-  const result = await new Promise((done) => {
-    waiting.set(id, done); setTimeout(() => done({ error: 'Instagram took too long. Try again.' }), 420_000);
-    post({ type: 'read-instagram', id, handle, start, end, month, ids: suiteIds()[handle.toLowerCase()] });
-  });
-  $('read').disabled = false;
-  if (!result || result.error) return say('igStatus', result?.error || 'Nothing came back. Try again.', true);
-  const same = open.instagram?.data.handle === result.handle;
-  open.instagram = { data: result, month, name: same ? open.instagram.name : result.name, edits: same ? open.instagram.edits : {} };
-  try { localStorage.setItem('handles', JSON.stringify([...new Set([result.handle, ...remembered()])].slice(0, 30))); if (result.suite?.ids) localStorage.setItem('suite', JSON.stringify({ ...suiteIds(), [result.handle.toLowerCase()]: result.suite.ids })); } catch { /* private window */ }
-  listHandles(); const got = `Found ${result.posts.length} post(s) in ${monthLabel(month)}. `;
-  if (result.totals) say('igStatus', `${got}Reach and follows came from Business Suite.`);
-  else say('igStatus', `${got}Reach is missing: ${result.suite?.error || 'your plugin is old. Download the new one below, replace the old folder and reload it.'} Engagement rate needs reach, so it is N/A.`, true);
-  $('month').value = month; draw();
+  if (login.until < Date.now()) return logOut('Your Meta login has ended. Log in again.', true);
+  const mine = ++job; $('read').disabled = true; say('igStatus', 'Getting posts and insights…');
+  try {
+    const data = await fetchInstagram({ api: api(login.token), igId }, month, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (mine !== job) return undefined;
+    const same = open.instagram?.igId === igId;
+    open.instagram = { data, igId, month, name: same ? open.instagram.name : data.account.name, edits: same ? open.instagram.edits : {} };
+    say('igStatus', `Found ${data.posts.length} post(s) in ${monthLabel(month)}.`); draw();
+  } catch (e) { if (mine === job) problem(e); }
+  if (login) $('read').disabled = false;
+  return undefined;
 });
 
 // ---- LinkedIn, from export files
-const newEnough = () => plugin && plugin.localeCompare('1.2', undefined, { numeric: true }) >= 0;
-function previewNote() {
-  if (!newEnough()) return plugin ? ' For post photos, download the new plugin from the Instagram tab.' : ' For post photos, install the Chrome plugin (see the Instagram tab).';
-  return previews === 'loading' ? ' Getting post photos…' : '';
-}
-async function loadPreviews() {
-  const o = open.linkedin; if (!o || !newEnough()) return;
-  let links; try { links = parseExport(o.sheets, $('month').value).posts.map((p) => p.url).filter((u) => u && !o.asked.has(u)); } catch { return; }
-  if (!links.length) return;
-  links.forEach((u) => o.asked.add(u)); previews = 'loading'; redraw();
-  // A few at a time, so photos appear as they arrive. Asked twice if the plugin does not answer.
-  for (let i = 0; i < links.length && open.linkedin === o; i += 5) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const id = `p${Date.now()}-${i}-${attempt}`;
-      const result = await new Promise((done) => { waiting.set(id, done); setTimeout(() => done(null), 30_000); post({ type: 'linkedin-previews', id, links: links.slice(i, i + 5) }); });
-      waiting.delete(id);
-      if (result && !result.error) { Object.assign(o.previews, result); break; }
-    }
-    if (open.linkedin === o) redraw();
-  }
-  previews = 'idle'; if (open.linkedin === o) redraw();
-}
 $('files').addEventListener('change', async () => {
   const files = [...$('files').files]; if (!files.length) return;
   const mine = ++job; say('liStatus', 'Reading the file…');
   try {
-    if (!window.XLSX) await script('xlsx.js?v=d76d87f845');
+    if (!window.XLSX) await script('xlsx.js?v=d2989b3389');
     const sheets = await readSheets(window.XLSX, files); if (mine !== job) return;
     const months = exportMonths(sheets);
     if (!months.length) throw new Error('This does not look like a LinkedIn analytics export. LinkedIn must be in English when you export.');
     if (!months.includes($('month').value)) $('month').value = months.at(-1);
-    open.linkedin = { sheets, edits: {}, previews: {}, asked: new Set(), name: files[0].name.replace(/_(content|followers|visitors)_.*$|\.\w+$/i, '').replace(/[-_]+/g, ' ') };
-    draw(); loadPreviews();
+    open.linkedin = { sheets, edits: {}, name: files[0].name.replace(/_(content|followers|visitors)_.*$|\.\w+$/i, '').replace(/[-_]+/g, ' ') };
+    draw();
   } catch (e) { if (mine === job) { open.linkedin = null; draw(); say('liStatus', e.message, true); } }
 });
 $('linkedin').addEventListener('submit', (e) => e.preventDefault()); $('fill').addEventListener('submit', (e) => e.preventDefault());
 
 $('tabInstagram').onclick = () => { platform = 'instagram'; draw(); };
 $('tabLinkedin').onclick = () => { platform = 'linkedin'; draw(); };
-$('month').addEventListener('change', () => { draw(); loadPreviews(); }); $('rank').addEventListener('change', draw);
+$('month').addEventListener('change', draw); $('rank').addEventListener('change', draw);
 $('excel').onclick = async () => {
   try {
-    if (!window.ExcelJS) await script('exceljs.js?v=d76d87f845');
+    if (!window.ExcelJS) await script('exceljs.js?v=d2989b3389');
     const { r } = current();
     const url = URL.createObjectURL(new Blob([await createWorkbook(window.ExcelJS, r).xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     el('a', { href: url, download: fileName(r) }).click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
@@ -192,4 +152,8 @@ $('excel').onclick = async () => {
 
 const now = new Date(); const ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 $('month').max = ym(now); $('month').value = ym(new Date(now.getFullYear(), now.getMonth() - 1, 1));
-listHandles(); draw(); post({ type: 'ping' }); setTimeout(pluginState, 600);
+draw();
+const back = readReturn(location.hash, location.search, store.get('state'));
+if (back) { history.replaceState(null, '', location.pathname); store.drop('state'); } // the token must not stay in the address
+if (back?.token) { login = back; store.set('login', JSON.stringify(back)); } else { try { const old = JSON.parse(store.get('login')); if (old?.until > Date.now()) login = old; } catch { /* not logged in */ } }
+showLogin(); if (login) listBrands(); if (back?.error) say('igStatus', back.error, true);

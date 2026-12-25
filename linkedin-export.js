@@ -1,5 +1,5 @@
 // Reads the files LinkedIn itself gives from Analytics > Export.
-import { monthLabel, num } from './report.js?v=d76d87f845';
+import { monthLabel, num } from './report.js?v=d2989b3389';
 const clean = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 export function parseDate(v) {

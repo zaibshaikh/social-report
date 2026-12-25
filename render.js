@@ -17,7 +17,7 @@ function postCard(heading, p, platform) {
 }
 const link = (p) => (/^https:\/\//.test(p.url || '') ? el('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer', textContent: p.title }) : document.createTextNode(p.title));
 
-const photo = (p) => (/^data:image\/jpeg;base64,/.test(p.thumb || '') ? el('img', { className: 'thumb', src: p.thumb, alt: '', width: 64, height: 64 }) : el('span', { className: 'thumb' }));
+const photo = (p) => (/^(data:image\/jpeg;base64,|https:\/\/[\w.-]+\.(cdninstagram\.com|fbcdn\.net)\/)/.test(p.thumb || '') ? el('img', { className: 'thumb', src: p.thumb, alt: '', width: 64, height: 64 }) : el('span', { className: 'thumb' }));
 
 /** cell(post, key) may return an input to show instead of the plain value. */
 export function renderReport(target, r, cell = () => null) {
