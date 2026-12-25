@@ -49,8 +49,7 @@ export function createWorkbook(ExcelJS, report) {
   };
   kpi('No. of Posts', report.postCount);
   for (const [f, n] of Object.entries(report.formats)) kpi(`   ${f}`, n);
-  kpi('Followers', report.followers);
-  kpi('Followers gained', report.followersGained);
+  if (report.platform !== 'linkedin') { kpi('Followers', report.followers); kpi('Followers gained', report.followersGained); }
   if (has(report.unfollows)) kpi('Unfollows', report.unfollows);
   kpi(report.audienceLabel, report.audience);
   if (report.platform === 'linkedin') kpi('Unique impressions', report.uniqueReach);

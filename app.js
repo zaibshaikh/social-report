@@ -10,11 +10,11 @@ const TYPES = { instagram: ['Reel', 'Static', 'Carousel', 'Video'], linkedin: PO
 const EDIT = { instagram: ['reach', 'likes', 'comments', 'shares', 'saves', 'views'], linkedin: [] };
 const TOTALS = {
   instagram: [['reach', 'Reach'], ['engagement', 'Engagement'], ['followersGained', 'Followers gained'], ['followers', 'Total followers']],
-  linkedin: [['followersGained', 'Followers gained'], ['followers', 'Total followers']],
+  linkedin: [],
 };
 // What is loaded per platform. Typed numbers live in edits/totals so they survive changing the ranking.
 const open = { instagram: null, linkedin: null };
-let platform = 'instagram', job = 0, plugin = false;
+let platform = 'instagram', job = 0, plugin = false, previews = 'idle';
 
 const say = (id, text, bad) => { $(id).textContent = text; $(id).className = bad ? 'error' : ''; };
 const script = (src) => new Promise((ok, bad) => { document.head.append(el('script', { src, onload: ok, onerror: () => bad(new Error('Could not load the Excel library. Check your internet.')) })); });
@@ -26,7 +26,9 @@ function current() {
   let base;
   if (platform === 'linkedin') {
     const x = parseExport(o.sheets, month);
-    base = { posts: x.posts, totals: x.totals, notes: x.notes, source: 'LinkedIn analytics export', hasPosts: x.hasPosts };
+    // The export has no pictures, and often no post type. The plugin gets both from the post's public page.
+    const posts = x.posts.map((p) => { const v = o.previews[p.url]; return v ? { ...p, thumb: v.thumb, format: p.format === 'Not set' && v.type ? v.type : p.format } : p; });
+    base = { posts, totals: x.totals, notes: x.notes, source: 'LinkedIn analytics export', hasPosts: x.hasPosts };
   } else {
     if (o.month !== month) throw new Error(`Click "Get report" to read ${monthLabel(month)} from Instagram.`);
     const notes = ['Followers is the count on the day this report was made.', 'Instagram shows shares for Reels only. Where a number is N/A, engagement does not include it.', o.data.totals ? `Reach, account engagement, follows, saves and shares come from Meta Business Suite${o.data.suite.last.slice(0, 7) === month ? ` (up to ${o.data.suite.last}, Pacific time)` : ''}. Followers gained is new follows, before unfollows.` : 'Reach, saves, views and followers gained were typed in from Insights where shown.'];
@@ -58,8 +60,8 @@ function draw() {
     $('totals').replaceChildren(
       el('label', {}, 'Brand name', Object.assign(el('input', { value: o.name, maxLength: 80, onchange: (ev) => { o.name = ev.target.value.trim(); redraw(); } }))),
       ...TOTALS[platform].map(([k, l]) => el('label', {}, l, input(`total:${k}`, k in e.totals ? e.totals[k] : original.totals[k], l, (v) => { e.totals[k] = v; }))));
-    $('fill').hidden = false; $('excel').disabled = false;
-    if (platform === 'linkedin') say('liStatus', !original.hasPosts ? 'No post list in this file. Choose the Content export too.' : unset ? `LinkedIn did not give the type of ${unset} post(s). Choose it in the All posts table below.` : 'Report is ready.');
+    $('fill').hidden = false; $('fillTitle').textContent = platform === 'linkedin' ? 'Report name' : 'Fill in from Insights'; $('fillHelp').hidden = platform === 'linkedin'; $('excel').disabled = false;
+    if (platform === 'linkedin') say('liStatus', !original.hasPosts ? 'No post list in this file. Export from Content, not Followers.' : unset ? `LinkedIn did not give the type of ${unset} post(s). Choose it in the All posts table below.${previewNote()}` : 'Report is ready.' + previewNote());
     renderReport($('report'), r, (p, key) => {
       const save = (k, v) => { e.posts[p.id] = { ...e.posts[p.id], [k]: v }; };
       if (key === 'format') {
@@ -88,7 +90,7 @@ const post = (m) => window.postMessage({ app: APP, from: 'site', ...m }, locatio
 const pluginState = () => { $('setup').open = !plugin; if (!open.instagram) say('igStatus', plugin ? 'Plugin found. Keep Instagram logged in on this Chrome.' : 'The Chrome plugin is not installed yet, or this is not Chrome on a computer.'); };
 window.addEventListener('message', (e) => {
   if (e.source !== window || e.origin !== location.origin || e.data?.app !== APP || e.data.from !== 'plugin') return;
-  if (e.data.type === 'ready' && !plugin) { plugin = true; pluginState(); }
+  if (e.data.type === 'ready' && !plugin) { plugin = e.data.version || '1.0'; pluginState(); loadPreviews(); }
   if (e.data.type === 'result') { waiting.get(e.data.id)?.(e.data.result); waiting.delete(e.data.id); }
 });
 const remembered = () => { try { return JSON.parse(localStorage.getItem('handles')) || []; } catch { return []; } };
@@ -122,6 +124,21 @@ $('instagram').addEventListener('submit', async (ev) => {
 });
 
 // ---- LinkedIn, from export files
+const newEnough = () => plugin && plugin.localeCompare('1.2', undefined, { numeric: true }) >= 0;
+function previewNote() {
+  if (!newEnough()) return plugin ? ' For post photos, download the new plugin from the Instagram tab.' : ' For post photos, install the Chrome plugin (see the Instagram tab).';
+  return previews === 'loading' ? ' Getting post photos…' : '';
+}
+async function loadPreviews() {
+  const o = open.linkedin; if (!o || !newEnough()) return;
+  let links; try { links = parseExport(o.sheets, $('month').value).posts.map((p) => p.url).filter((u) => u && !o.asked.has(u)); } catch { return; }
+  if (!links.length) return;
+  links.forEach((u) => o.asked.add(u)); previews = 'loading'; redraw();
+  const id = `p${Date.now()}`;
+  const result = await new Promise((done) => { waiting.set(id, done); setTimeout(() => done({}), 180_000); post({ type: 'linkedin-previews', id, links }); });
+  previews = 'idle'; if (result && !result.error) Object.assign(o.previews, result);
+  if (open.linkedin === o) redraw();
+}
 $('files').addEventListener('change', async () => {
   const files = [...$('files').files]; if (!files.length) return;
   const mine = ++job; say('liStatus', 'Reading the file…');
@@ -131,15 +148,15 @@ $('files').addEventListener('change', async () => {
     const months = exportMonths(sheets);
     if (!months.length) throw new Error('This does not look like a LinkedIn analytics export. LinkedIn must be in English when you export.');
     if (!months.includes($('month').value)) $('month').value = months.at(-1);
-    open.linkedin = { sheets, edits: {}, name: files[0].name.replace(/_(content|followers|visitors)_.*$|\.\w+$/i, '').replace(/[-_]+/g, ' ') };
-    draw();
+    open.linkedin = { sheets, edits: {}, previews: {}, asked: new Set(), name: files[0].name.replace(/_(content|followers|visitors)_.*$|\.\w+$/i, '').replace(/[-_]+/g, ' ') };
+    draw(); loadPreviews();
   } catch (e) { if (mine === job) { open.linkedin = null; draw(); say('liStatus', e.message, true); } }
 });
 $('linkedin').addEventListener('submit', (e) => e.preventDefault()); $('fill').addEventListener('submit', (e) => e.preventDefault());
 
 $('tabInstagram').onclick = () => { platform = 'instagram'; draw(); };
 $('tabLinkedin').onclick = () => { platform = 'linkedin'; draw(); };
-$('month').addEventListener('change', draw); $('rank').addEventListener('change', draw);
+$('month').addEventListener('change', () => { draw(); loadPreviews(); }); $('rank').addEventListener('change', draw);
 $('excel').onclick = async () => {
   try {
     if (!window.ExcelJS) await script('exceljs.js');

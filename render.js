@@ -17,10 +17,13 @@ function postCard(heading, p, platform) {
 }
 const link = (p) => (/^https:\/\//.test(p.url || '') ? el('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer', textContent: p.title }) : document.createTextNode(p.title));
 
+const photo = (p) => (/^data:image\/jpeg;base64,/.test(p.thumb || '') ? el('img', { className: 'thumb', src: p.thumb, alt: '', width: 64, height: 64 }) : el('span', { className: 'thumb' }));
+
 /** cell(post, key) may return an input to show instead of the plain value. */
 export function renderReport(target, r, cell = () => null) {
   const li = r.platform === 'linkedin';
-  const kpis = [['Posts', show(r.postCount)], ['Followers gained', show(r.followersGained), r.unfollows !== null ? `${show(r.unfollows)} unfollowed` : ''], ['Followers', show(r.followers)],
+  const pictures = r.posts.some((p) => p.thumb);
+  const kpis = [['Posts', show(r.postCount)], ...(li ? [] : [['Followers gained', show(r.followersGained), r.unfollows !== null ? `${show(r.unfollows)} unfollowed` : ''], ['Followers', show(r.followers)]]),
     [r.audienceLabel, show(r.audience), li && r.uniqueReach !== null ? `${show(r.uniqueReach)} unique` : ''], ['Engagement', show(r.engagement)], ['Engagement rate', pct(r.rate)]];
   const max = Math.max(1, ...Object.values(r.formats));
   const cols = li
@@ -28,7 +31,7 @@ export function renderReport(target, r, cell = () => null) {
     : [['Reach', 'reach'], ['Likes', 'likes'], ['Comments', 'comments'], ['Shares', 'shares'], ['Saves', 'saves'], ['Views', 'views'], ['Engagement', 'engagement']];
   target.replaceChildren(
     el('h2', { textContent: `${r.account.name} · ${pretty[r.platform]} · ${r.monthLabel}${r.sample ? ' · Sample data' : ''}` }),
-    el('dl', { className: 'kpis' }, ...kpis.map(([k, v, s]) => el('div', { className: 'panel' }, el('dt', { textContent: k }), el('dd', {}, v, s ? el('small', { textContent: s }) : null)))),
+    el('dl', { className: li ? 'kpis four' : 'kpis' }, ...kpis.map(([k, v, s]) => el('div', { className: 'panel' }, el('dt', { textContent: k }), el('dd', {}, v, s ? el('small', { textContent: s }) : null)))),
     ...(r.postCount ? [
       el('h2', { textContent: 'Type of posts' }),
       el('div', { className: 'panel formats' }, ...Object.entries(r.formats).sort((a, b) => b[1] - a[1]).flatMap(([f, n]) => {
@@ -38,8 +41,8 @@ export function renderReport(target, r, cell = () => null) {
       el('h2', { textContent: 'Best and least performing post' }),
       el('div', { className: 'pair' }, postCard('Best performing', r.best, r.platform), postCard('Least performing', r.least, r.platform)),
       el('h2', { textContent: 'All posts' }),
-      el('div', { className: 'panel scroll', tabIndex: 0 }, el('table', {}, el('thead', {}, el('tr', {}, ...['Post', 'Type', 'Date'].map((h) => el('th', { className: 'text', scope: 'col', textContent: h })), ...cols.map(([h]) => el('th', { scope: 'col', textContent: h })), el('th', { scope: 'col', textContent: 'Rate' }))),
-        el('tbody', {}, ...r.posts.map((p) => el('tr', {}, el('td', { className: 'text title' }, link(p)), el('td', { className: 'text' }, cell(p, 'format') || p.format), el('td', { className: 'text', textContent: day(p.date) }), ...cols.map(([, k]) => el('td', {}, cell(p, k) || show(p[k]))), el('td', { textContent: pct(p.rate) })))))),
+      el('div', { className: 'panel scroll', tabIndex: 0 }, el('table', {}, el('thead', {}, el('tr', {}, ...[...(pictures ? ['Photo'] : []), 'Post', 'Type', 'Date'].map((h) => el('th', { className: 'text', scope: 'col', textContent: h })), ...cols.map(([h]) => el('th', { scope: 'col', textContent: h })), el('th', { scope: 'col', textContent: 'Rate' }))),
+        el('tbody', {}, ...r.posts.map((p) => el('tr', {}, pictures ? el('td', { className: 'text' }, photo(p)) : null, el('td', { className: 'text title' }, link(p)), el('td', { className: 'text' }, cell(p, 'format') || p.format), el('td', { className: 'text', textContent: day(p.date) }), ...cols.map(([, k]) => el('td', {}, cell(p, k) || show(p[k]))), el('td', { textContent: pct(p.rate) })))))),
     ] : [el('p', { textContent: 'No posts went live in this month.' })]),
     el('h2', { textContent: 'How these numbers are counted' }), el('ul', { className: 'notes' }, ...[r.formula, ...r.notes].map((n) => el('li', { textContent: n }))));
 }

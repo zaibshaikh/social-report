@@ -31,3 +31,4 @@ a{color:inherit}.notes{color:var(--soft);font-size:13px;padding-left:18px}.error
 .upload{margin-top:16px}.upload h2{margin-top:0}.upload .filters{margin-top:0}.upload ol{padding-left:18px}.upload p{color:var(--soft);font-size:13px;margin-bottom:0}.upload p.error{color:var(--error)}td select{min-height:34px;padding:4px 8px}
 .connect [aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}button:disabled{opacity:.45;cursor:default}
 .upload summary{cursor:pointer;margin-top:10px;color:var(--soft)}.foot{color:var(--soft);font-size:13px;margin-top:32px}td input{width:92px;min-height:34px;padding:4px 8px;text-align:right}
+.thumb{display:block;width:64px;height:64px;border-radius:8px;object-fit:cover;background:var(--line)}.kpis.four{grid-template-columns:repeat(4,1fr)}@media(max-width:760px){.kpis.four{grid-template-columns:repeat(2,1fr)}}
