@@ -75,13 +75,6 @@ export function buildReport(input, rankBy = 'engagement') {
   };
   const audience = pick(viewKey, platform === 'linkedin' ? 'Impressions' : 'Reach');
   const engagement = pick('engagement', 'Engagement');
-  // Reach is private to the account. Without it, use the public follower count for every post, never a mix of the two.
-  const byFollowers = platform === 'instagram' && audience === null && totals.followers > 0;
-  if (byFollowers) {
-    for (const p of posts) p.rate = ratio(p.engagement, totals.followers);
-    notes.push('Reach was not available, so engagement rate is by followers: the average post engagement ÷ followers. It is much lower than a rate by reach, so do not compare the two.');
-  }
-  const rates = posts.map((p) => p.rate);
 
   const rankKey = rankBy === 'reach' ? viewKey : rankBy;
   const ranked = posts.filter((p) => isNum(p[rankKey]))
@@ -100,10 +93,9 @@ export function buildReport(input, rankBy = 'engagement') {
     audience,
     audienceLabel: platform === 'linkedin' ? 'Reach (impressions)' : 'Reach',
     uniqueReach: platform === 'linkedin' ? totals.reach ?? null : null,
-    engagement, rate: byFollowers ? ratio(sumAll(rates), posts.length) : ratio(engagement, audience), rateBy: byFollowers ? 'followers' : viewKey,
-    rateLabel: byFollowers ? 'Engagement rate (by followers)' : 'Engagement rate',
+    engagement, rate: ratio(engagement, audience),
     best: ranked[0] || null,
     least: ranked.length > 1 ? ranked[ranked.length - 1] : null,
-    formula: byFollowers ? FORMULA.instagram.replace('engagement ÷ reach', 'engagement ÷ followers') : FORMULA[platform], notes,
+    formula: FORMULA[platform], notes,
   };
 }

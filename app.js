@@ -1,8 +1,8 @@
 // The GitHub site. It has no server: LinkedIn comes from export files, Instagram comes from the Chrome plugin.
-import { buildReport, monthLabel, monthRange, num } from './report.js?v=662f534006';
-import { exportMonths, parseExport, POST_TYPES, readSheets } from './linkedin-export.js?v=662f534006';
-import { createWorkbook, fileName } from './excel.js?v=662f534006';
-import { el, renderReport } from './render.js?v=662f534006';
+import { buildReport, monthLabel, monthRange, num } from './report.js?v=d76d87f845';
+import { exportMonths, parseExport, POST_TYPES, readSheets } from './linkedin-export.js?v=d76d87f845';
+import { createWorkbook, fileName } from './excel.js?v=d76d87f845';
+import { el, renderReport } from './render.js?v=d76d87f845';
 
 const $ = (id) => document.getElementById(id);
 const APP = 'monthly-social-report';
@@ -136,7 +136,7 @@ $('instagram').addEventListener('submit', async (ev) => {
   try { localStorage.setItem('handles', JSON.stringify([...new Set([result.handle, ...remembered()])].slice(0, 30))); if (result.suite?.ids) localStorage.setItem('suite', JSON.stringify({ ...suiteIds(), [result.handle.toLowerCase()]: result.suite.ids })); } catch { /* private window */ }
   listHandles(); const got = `Found ${result.posts.length} post(s) in ${monthLabel(month)}. `;
   if (result.totals) say('igStatus', `${got}Reach and follows came from Business Suite.`);
-  else say('igStatus', `${got}Reach is missing: ${result.suite?.error || 'your plugin is old. Download the new one below, replace the old folder and reload it.'} Engagement rate is shown by followers instead. If you type the reach, it changes to rate by reach.`, true);
+  else say('igStatus', `${got}Reach is missing: ${result.suite?.error || 'your plugin is old. Download the new one below, replace the old folder and reload it.'} Engagement rate needs reach, so it is N/A.`, true);
   $('month').value = month; draw();
 });
 
@@ -167,7 +167,7 @@ $('files').addEventListener('change', async () => {
   const files = [...$('files').files]; if (!files.length) return;
   const mine = ++job; say('liStatus', 'Reading the file…');
   try {
-    if (!window.XLSX) await script('xlsx.js?v=662f534006');
+    if (!window.XLSX) await script('xlsx.js?v=d76d87f845');
     const sheets = await readSheets(window.XLSX, files); if (mine !== job) return;
     const months = exportMonths(sheets);
     if (!months.length) throw new Error('This does not look like a LinkedIn analytics export. LinkedIn must be in English when you export.');
@@ -183,7 +183,7 @@ $('tabLinkedin').onclick = () => { platform = 'linkedin'; draw(); };
 $('month').addEventListener('change', () => { draw(); loadPreviews(); }); $('rank').addEventListener('change', draw);
 $('excel').onclick = async () => {
   try {
-    if (!window.ExcelJS) await script('exceljs.js?v=662f534006');
+    if (!window.ExcelJS) await script('exceljs.js?v=d76d87f845');
     const { r } = current();
     const url = URL.createObjectURL(new Blob([await createWorkbook(window.ExcelJS, r).xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     el('a', { href: url, download: fileName(r) }).click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);

@@ -54,8 +54,7 @@ export function createWorkbook(ExcelJS, report) {
   kpi(report.audienceLabel, report.audience);
   if (report.platform === 'linkedin') kpi('Unique impressions', report.uniqueReach);
   kpi('Engagement', report.engagement);
-  const rateLabel = report.rateBy === 'followers' ? 'Engagement Rate (by followers)' : 'Engagement Rate';
-  kpi(rateLabel, report.rate, '0.00%');
+  kpi('Engagement Rate', report.rate, '0.00%');
 
   s.addRow([]);
   headerRow(s.addRow(['Best & Least Performing Post', 'Best performing', 'Least performing']));
@@ -69,7 +68,7 @@ export function createWorkbook(ExcelJS, report) {
   if (report.platform === 'instagram') { pair('Shares', 'shares'); pair('Reposts', 'reposts'); } else pair('Shares (reposts)', 'reposts');
   pair('Comments', 'comments');
   if (report.platform === 'instagram') { pair('Saves', 'saves'); pair('Reach', 'reach'); } else { pair('Clicks', 'clicks'); pair('Impressions', 'impressions'); }
-  pair('Engagement', 'engagement'); pair(rateLabel, 'rate', '0.00%'); pair('Link', 'url');
+  pair('Engagement', 'engagement'); pair('Engagement Rate', 'rate', '0.00%'); pair('Link', 'url');
 
   s.addRow([]);
   for (const n of [report.formula, `Best and least are ranked by ${report.rankBy === 'rate' ? 'engagement rate' : report.rankBy}.`, `Source: ${report.source}`, ...report.notes]) {
@@ -81,7 +80,7 @@ export function createWorkbook(ExcelJS, report) {
   const w = wb.addWorksheet(report.monthLabel.replace(' 20', ''), { views: [{ state: 'frozen', ySplit: 2 }] });
   w.columns = cols.map(([, width]) => ({ width }));
   w.addRow([name]).font = { bold: true, size: 13 };
-  headerRow(w.addRow(cols.map(([h, , k]) => (k === 'rate' ? rateLabel : h))));
+  headerRow(w.addRow(cols.map(([h]) => h)));
   report.posts.forEach((p, i) => {
     const r = w.addRow(cols.map(([, , k]) => {
       if (!k) return i + 1;
@@ -105,7 +104,6 @@ export function createWorkbook(ExcelJS, report) {
     const r = w.addRow(cols.map(([, , k], i) => {
       if (i === 0) return 'Total';
       if (SUMS.has(k)) return total(k) === null ? NA : { formula: `SUM(${col(i + 1)}${first}:${col(i + 1)}${last})`, result: total(k) };
-      if (k === 'rate' && report.rateBy === 'followers') return has(report.rate) ? { formula: `AVERAGE(${at(k)}${first}:${at(k)}${last})`, result: report.rate } : NA;
       if (k === 'rate') return quot('engagement', base);
       if (k === 'ctr') return quot('clicks', 'impressions');
       return '';
