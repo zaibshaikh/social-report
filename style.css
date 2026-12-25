@@ -1,0 +1,33 @@
+:root{color-scheme:light;--page:#f6f7f9;--surface:#fff;--ink:#191919;--soft:#5c6370;--line:#dfe3e8;--accent:#1f3a5f;--on-accent:#fff;--series:#257de0;--track:#e6eff9;--warn-bg:#fff6df;--error:#b3261e}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#111315;--surface:#191919;--ink:#efefef;--soft:#a3a8b0;--line:#33373d;--accent:#a9c8ee;--on-accent:#10243c;--series:#338ced;--track:#22303f;--warn-bg:#3a3118;--error:#ff8a80}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+#app{max-width:1180px;margin:0 auto;padding:24px}
+header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:32px 0 12px}h3{font-size:14px;margin:0;color:var(--soft);font-weight:600}
+.connect{display:flex;flex-wrap:wrap;gap:8px}
+button,.button,select,input{font:inherit;min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+button,.button{cursor:pointer;text-decoration:none;font-weight:600;display:inline-flex;align-items:center}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.quiet{border-color:transparent;background:none;color:var(--soft)}
+button:hover,.button:hover{filter:brightness(.95)}:focus-visible{outline:2px solid var(--series);outline-offset:2px}
+.disabled{opacity:.45;pointer-events:none}
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:20px}
+label{display:grid;gap:4px;font-size:13px;color:var(--soft)}label select,label input{font-size:15px;min-width:170px}
+.banner{background:var(--warn-bg);padding:12px 16px;border-radius:8px;margin:16px 0 0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0}
+.kpis dt{color:var(--soft);font-size:13px}.kpis dd{margin:4px 0 0;font-size:27px;font-weight:650;overflow-wrap:anywhere}.kpis small{display:block;font-size:12px;font-weight:400;color:var(--soft)}
+.formats{display:grid;grid-template-columns:max-content 1fr max-content;gap:10px 14px;align-items:center}
+.track{background:var(--track);height:12px;border-radius:4px}.fill{display:block;height:12px;background:var(--series);border-radius:0 4px 4px 0}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}
+.post-title{font-size:16px;font-weight:600;margin:6px 0 2px;overflow-wrap:anywhere}.meta{color:var(--soft);font-size:13px;margin:0 0 12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0}.stats dt{font-size:12px;color:var(--soft)}.stats dd{margin:0;font-weight:650}
+.scroll{overflow-x:auto;padding:0}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{color:var(--soft);font-weight:600}tr:last-child td{border-bottom:0}.text{text-align:left}td.title{white-space:normal;min-width:220px}
+a{color:inherit}.notes{color:var(--soft);font-size:13px;padding-left:18px}.error{color:var(--error)}
+#login{min-height:100vh;display:grid;place-items:center;padding:24px}#loginForm{display:grid;gap:12px;width:min(340px,100%)}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,1fr)}#app{padding:16px}.filters>*{flex:1 1 100%;justify-content:center}}
+.upload{margin-top:16px}.upload h2{margin-top:0}.upload .filters{margin-top:0}.upload ol{padding-left:18px}.upload p{color:var(--soft);font-size:13px;margin-bottom:0}.upload p.error{color:var(--error)}td select{min-height:34px;padding:4px 8px}
+.connect [aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}button:disabled{opacity:.45;cursor:default}
+.upload summary{cursor:pointer;margin-top:10px;color:var(--soft)}.foot{color:var(--soft);font-size:13px;margin-top:32px}td input{width:92px;min-height:34px;padding:4px 8px;text-align:right}

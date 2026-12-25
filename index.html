@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Monthly Social Report</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header><h1>Monthly Social Report</h1>
+    <div class="connect" role="group" aria-label="Platform"><button type="button" id="tabInstagram" aria-pressed="true">Instagram</button><button type="button" id="tabLinkedin" aria-pressed="false">LinkedIn</button></div></header>
+
+  <form class="panel upload" id="instagram">
+    <h2>Instagram</h2>
+    <div class="filters">
+      <label>Instagram username<input id="handle" maxlength="60" placeholder="brandname" autocomplete="off" autocapitalize="none" spellcheck="false" list="handles"></label><datalist id="handles"></datalist>
+      <button class="primary" id="read">Get report</button>
+    </div>
+    <p id="igStatus" role="status"></p>
+    <details id="setup"><summary>First time? Install the Chrome plugin</summary>
+      <ol><li><a href="social-report-plugin.zip" download>Download the plugin</a> and unzip it.</li><li>In Chrome open <b>chrome://extensions</b> and turn on <b>Developer mode</b>.</li><li>Click <b>Load unpacked</b> and choose the unzipped <b>extension</b> folder.</li><li>Log in to Instagram in the same Chrome, then reload this page.</li></ol></details>
+  </form>
+
+  <form class="panel upload" id="linkedin" hidden>
+    <h2>LinkedIn</h2>
+    <ol><li>On LinkedIn open your company page, then <b>Analytics</b>.</li><li>In <b>Content</b>, choose the full month and click <b>Export</b>.</li><li>For followers gained, do the same in <b>Followers</b>.</li></ol>
+    <div class="filters"><label>Export files (choose both together)<input id="files" type="file" accept=".xls,.xlsx,.csv" multiple></label></div>
+    <p id="liStatus" role="status"></p>
+  </form>
+
+  <div class="filters">
+    <label>Month<input id="month" type="month" required></label>
+    <label>Best / least by<select id="rank"><option value="engagement">Engagement</option><option value="rate">Engagement rate</option><option value="reach">Reach</option></select></label>
+    <button type="button" class="primary" id="excel" disabled>Download Excel</button>
+  </div>
+
+  <form class="panel upload" id="fill" hidden><h2>Fill in from Insights</h2><p>These are not on the page or in the file. Leave a box empty and it becomes N/A.</p><div class="filters" id="totals"></div></form>
+  <main id="report" aria-live="polite"></main>
+  <p class="foot">Reports are made in your own browser. Nothing is sent to or saved on this website, so download the Excel before you close the page.</p>
+</div>
+<script type="module" src="app.js"></script>
+</body></html>
