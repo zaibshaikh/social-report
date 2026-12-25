@@ -1,8 +1,8 @@
 // The GitHub site. It has no server: LinkedIn comes from export files, Instagram comes from the Chrome plugin.
-import { buildReport, monthLabel, monthRange, num } from './report.js';
-import { exportMonths, parseExport, POST_TYPES, readSheets } from './linkedin-export.js';
-import { createWorkbook, fileName } from './excel.js';
-import { el, renderReport } from './render.js';
+import { buildReport, monthLabel, monthRange, num } from './report.js?v=a7a7f99f2f';
+import { exportMonths, parseExport, POST_TYPES, readSheets } from './linkedin-export.js?v=a7a7f99f2f';
+import { createWorkbook, fileName } from './excel.js?v=a7a7f99f2f';
+import { el, renderReport } from './render.js?v=a7a7f99f2f';
 
 const $ = (id) => document.getElementById(id);
 const APP = 'monthly-social-report';
@@ -134,16 +134,23 @@ async function loadPreviews() {
   let links; try { links = parseExport(o.sheets, $('month').value).posts.map((p) => p.url).filter((u) => u && !o.asked.has(u)); } catch { return; }
   if (!links.length) return;
   links.forEach((u) => o.asked.add(u)); previews = 'loading'; redraw();
-  const id = `p${Date.now()}`;
-  const result = await new Promise((done) => { waiting.set(id, done); setTimeout(() => done({}), 180_000); post({ type: 'linkedin-previews', id, links }); });
-  previews = 'idle'; if (result && !result.error) Object.assign(o.previews, result);
-  if (open.linkedin === o) redraw();
+  // A few at a time, so photos appear as they arrive. Asked twice if the plugin does not answer.
+  for (let i = 0; i < links.length && open.linkedin === o; i += 5) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const id = `p${Date.now()}-${i}-${attempt}`;
+      const result = await new Promise((done) => { waiting.set(id, done); setTimeout(() => done(null), 30_000); post({ type: 'linkedin-previews', id, links: links.slice(i, i + 5) }); });
+      waiting.delete(id);
+      if (result && !result.error) { Object.assign(o.previews, result); break; }
+    }
+    if (open.linkedin === o) redraw();
+  }
+  previews = 'idle'; if (open.linkedin === o) redraw();
 }
 $('files').addEventListener('change', async () => {
   const files = [...$('files').files]; if (!files.length) return;
   const mine = ++job; say('liStatus', 'Reading the file…');
   try {
-    if (!window.XLSX) await script('xlsx.js');
+    if (!window.XLSX) await script('xlsx.js?v=a7a7f99f2f');
     const sheets = await readSheets(window.XLSX, files); if (mine !== job) return;
     const months = exportMonths(sheets);
     if (!months.length) throw new Error('This does not look like a LinkedIn analytics export. LinkedIn must be in English when you export.');
@@ -159,7 +166,7 @@ $('tabLinkedin').onclick = () => { platform = 'linkedin'; draw(); };
 $('month').addEventListener('change', () => { draw(); loadPreviews(); }); $('rank').addEventListener('change', draw);
 $('excel').onclick = async () => {
   try {
-    if (!window.ExcelJS) await script('exceljs.js');
+    if (!window.ExcelJS) await script('exceljs.js?v=a7a7f99f2f');
     const { r } = current();
     const url = URL.createObjectURL(new Blob([await createWorkbook(window.ExcelJS, r).xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     el('a', { href: url, download: fileName(r) }).click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
