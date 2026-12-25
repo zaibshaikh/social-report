@@ -1,8 +1,8 @@
 // The GitHub site. It has no server: LinkedIn comes from export files, Instagram comes from the Chrome plugin.
-import { buildReport, monthLabel, monthRange, num } from './report.js?v=ff34f85132';
-import { exportMonths, parseExport, POST_TYPES, readSheets } from './linkedin-export.js?v=ff34f85132';
-import { createWorkbook, fileName } from './excel.js?v=ff34f85132';
-import { el, renderReport } from './render.js?v=ff34f85132';
+import { buildReport, monthLabel, monthRange, num } from './report.js?v=662f534006';
+import { exportMonths, parseExport, POST_TYPES, readSheets } from './linkedin-export.js?v=662f534006';
+import { createWorkbook, fileName } from './excel.js?v=662f534006';
+import { el, renderReport } from './render.js?v=662f534006';
 
 const $ = (id) => document.getElementById(id);
 const APP = 'monthly-social-report';
@@ -97,6 +97,22 @@ const remembered = () => { try { return JSON.parse(localStorage.getItem('handles
 const suiteIds = () => { try { return JSON.parse(localStorage.getItem('suite')) || {}; } catch { return {}; } };
 const listHandles = () => $('handles').replaceChildren(...remembered().map((h) => el('option', { value: h })));
 
+// Popup with the two logins the plugin needs. Resolves true for Continue, false for Cancel or Escape.
+function askLogins() {
+  try { if (localStorage.getItem('skipLogins')) return true; } catch { /* private window */ }
+  const box = $('before');
+  return new Promise((done) => {
+    let go = false;
+    $('beforeGo').onclick = () => { go = true; box.close(); };
+    $('beforeCancel').onclick = () => box.close();
+    box.onclose = () => {
+      if (go && $('skipBefore').checked) { try { localStorage.setItem('skipLogins', '1'); } catch { /* private window */ } }
+      done(go);
+    };
+    box.showModal(); $('beforeGo').focus();
+  });
+}
+
 $('instagram').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const handle = $('handle').value.trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '');
@@ -104,6 +120,7 @@ $('instagram').addEventListener('submit', async (ev) => {
   if (!plugin) return say('igStatus', 'Install the Chrome plugin first (steps below), then reload this page.', true);
   if (!/^[A-Za-z0-9._]{1,30}$/.test(handle)) return say('igStatus', 'Type the Instagram username, like brandname.', true);
   if (!month) return say('igStatus', 'Choose a month first.', true);
+  if (!(await askLogins())) return undefined;
   const mine = ++job; $('read').disabled = true;
   say('igStatus', 'Reading Instagram, then Meta Business Suite. A tab opens, works by itself and closes, in about a minute. Please do not touch it.');
   const { start, end } = monthRange(month, Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -150,7 +167,7 @@ $('files').addEventListener('change', async () => {
   const files = [...$('files').files]; if (!files.length) return;
   const mine = ++job; say('liStatus', 'Reading the file…');
   try {
-    if (!window.XLSX) await script('xlsx.js?v=ff34f85132');
+    if (!window.XLSX) await script('xlsx.js?v=662f534006');
     const sheets = await readSheets(window.XLSX, files); if (mine !== job) return;
     const months = exportMonths(sheets);
     if (!months.length) throw new Error('This does not look like a LinkedIn analytics export. LinkedIn must be in English when you export.');
@@ -166,7 +183,7 @@ $('tabLinkedin').onclick = () => { platform = 'linkedin'; draw(); };
 $('month').addEventListener('change', () => { draw(); loadPreviews(); }); $('rank').addEventListener('change', draw);
 $('excel').onclick = async () => {
   try {
-    if (!window.ExcelJS) await script('exceljs.js?v=ff34f85132');
+    if (!window.ExcelJS) await script('exceljs.js?v=662f534006');
     const { r } = current();
     const url = URL.createObjectURL(new Blob([await createWorkbook(window.ExcelJS, r).xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     el('a', { href: url, download: fileName(r) }).click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
