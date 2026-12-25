@@ -29,9 +29,9 @@ function current() {
     base = { posts: x.posts, totals: x.totals, notes: x.notes, source: 'LinkedIn analytics export', hasPosts: x.hasPosts };
   } else {
     if (o.month !== month) throw new Error(`Click "Get report" to read ${monthLabel(month)} from Instagram.`);
-    const notes = ['Followers is the count on the day this report was made.', 'Instagram shows shares for Reels only. Where a number is N/A, engagement does not include it.', 'Reach, saves, views and followers gained were typed in from Insights where shown.'];
+    const notes = ['Followers is the count on the day this report was made.', 'Instagram shows shares for Reels only. Where a number is N/A, engagement does not include it.', o.data.totals ? `Reach, account engagement, follows, saves and shares come from Meta Business Suite${o.data.suite.last.slice(0, 7) === month ? ` (up to ${o.data.suite.last}, Pacific time)` : ''}. Followers gained is new follows, before unfollows.` : 'Reach, saves, views and followers gained were typed in from Insights where shown.'];
     if (!o.data.complete) notes.push('The page may not have loaded every post from this month. Check the post count.');
-    base = { posts: o.data.posts, totals: { followers: o.data.followers }, notes, source: 'Instagram page, read by the Chrome plugin' };
+    base = { posts: o.data.posts, totals: { ...o.data.totals, followers: o.data.followers }, notes, source: 'Instagram page, read by the Chrome plugin' };
   }
   const e = monthEdits(o);
   const posts = base.posts.map((p) => ({ ...p, ...e.posts[p.id] }));
@@ -92,6 +92,7 @@ window.addEventListener('message', (e) => {
   if (e.data.type === 'result') { waiting.get(e.data.id)?.(e.data.result); waiting.delete(e.data.id); }
 });
 const remembered = () => { try { return JSON.parse(localStorage.getItem('handles')) || []; } catch { return []; } };
+const suiteIds = () => { try { return JSON.parse(localStorage.getItem('suite')) || {}; } catch { return {}; } };
 const listHandles = () => $('handles').replaceChildren(...remembered().map((h) => el('option', { value: h })));
 
 $('instagram').addEventListener('submit', async (ev) => {
@@ -102,19 +103,21 @@ $('instagram').addEventListener('submit', async (ev) => {
   if (!/^[A-Za-z0-9._]{1,30}$/.test(handle)) return say('igStatus', 'Type the Instagram username, like brandname.', true);
   if (!month) return say('igStatus', 'Choose a month first.', true);
   const mine = ++job; $('read').disabled = true;
-  say('igStatus', 'Reading Instagram. A tab opens, scrolls by itself and closes. Please do not touch it.');
+  say('igStatus', 'Reading Instagram, then Meta Business Suite. A tab opens, works by itself and closes, in about a minute. Please do not touch it.');
   const { start, end } = monthRange(month, Intl.DateTimeFormat().resolvedOptions().timeZone);
   const id = `${Date.now()}-${mine}`;
   const result = await new Promise((done) => {
-    waiting.set(id, done); setTimeout(() => done({ error: 'Instagram took too long. Try again.' }), 240_000);
-    post({ type: 'read-instagram', id, handle, start, end });
+    waiting.set(id, done); setTimeout(() => done({ error: 'Instagram took too long. Try again.' }), 420_000);
+    post({ type: 'read-instagram', id, handle, start, end, month, ids: suiteIds()[handle.toLowerCase()] });
   });
   $('read').disabled = false;
   if (!result || result.error) return say('igStatus', result?.error || 'Nothing came back. Try again.', true);
   const same = open.instagram?.data.handle === result.handle;
   open.instagram = { data: result, month, name: same ? open.instagram.name : result.name, edits: same ? open.instagram.edits : {} };
-  try { localStorage.setItem('handles', JSON.stringify([...new Set([result.handle, ...remembered()])].slice(0, 30))); } catch { /* private window */ }
-  listHandles(); say('igStatus', `Found ${result.posts.length} post(s) in ${monthLabel(month)}. Fill the empty boxes from Insights.`);
+  try { localStorage.setItem('handles', JSON.stringify([...new Set([result.handle, ...remembered()])].slice(0, 30))); if (result.suite?.ids) localStorage.setItem('suite', JSON.stringify({ ...suiteIds(), [result.handle.toLowerCase()]: result.suite.ids })); } catch { /* private window */ }
+  listHandles(); const got = `Found ${result.posts.length} post(s) in ${monthLabel(month)}. `;
+  if (result.totals) say('igStatus', `${got}Reach and follows came from Business Suite.`);
+  else say('igStatus', `${got}Reach is missing: ${result.suite?.error || 'your plugin is old. Download the new one below, replace the old folder and reload it.'} You can also type the numbers in the boxes.`, true);
   $('month').value = month; draw();
 });
 
